@@ -1,134 +1,297 @@
-# SPECS — WhereIsBackyardBuilder
+ï»¿# Functional Specification Document â€“ WhereIsBackyardBuilder
 
-## Vue d'ensemble
-
-**WhereIsBackyardBuilder** est une application mobile .NET MAUI dont l'objectif est d'indiquer à l'utilisateur la direction et la distance vers un point géographique prédéfini (représentant « Backyard Builder »), en s'appuyant sur la position GPS de l'appareil et son orientation.
+| Field      | Value                                          |
+|------------|------------------------------------------------|
+| Version    | 1.0                                            |
+| Status     | Draft                                          |
+| Platform   | .NET MAUI 10                                   |
+| Repository | [where-is-bb](https://github.com/aubaya/where-is-bb) |
 
 ---
 
-## Fonctionnalités
+## Table of Contents
 
-### 1. Interface principale
+1. [Introduction](#1-introduction)
+2. [System Overview](#2-system-overview)
+3. [Functional Requirements](#3-functional-requirements)
+   - 3.1 [User Interface](#31-user-interface)
+   - 3.2 [Target Point](#32-target-point)
+   - 3.3 [Geolocation](#33-geolocation)
+   - 3.4 [Compass Arrow](#34-compass-arrow)
+   - 3.5 [Proportional Sizing System](#35-proportional-sizing-system)
+   - 3.6 [Multilingual Messages](#36-multilingual-messages)
+4. [Algorithm Specifications](#4-algorithm-specifications)
+   - 4.1 [Bearing Calculation](#41-bearing-calculation)
+   - 4.2 [Distance Calculation](#42-distance-calculation)
+5. [Technical Architecture](#5-technical-architecture)
+6. [Platform Permissions](#6-platform-permissions)
+7. [Non-Functional Requirements](#7-non-functional-requirements)
+8. [Expected Behaviors](#8-expected-behaviors)
+9. [Constraints & Assumptions](#9-constraints--assumptions)
 
-- L'application comporte une **page unique** (`MainPage`).
-- Le **fond d'écran** est blanc (`#FAFAFA`) et le **texte** est en gris très foncé (`#212121`).
-- Au **centre** de la page se trouve un **logo** de l'application.
-- **Derrière le logo** (sur un calque inférieur, `z-index` plus bas) se trouve une **flèche de boussole** pivotante.
-- En **bas de la page** s'affiche la **distance** entre la position actuelle de l'utilisateur et le point cible, exprimée en mètres (< 1 000 m) ou en kilomètres (? 1 000 m), avec une décimale.
+---
 
-### 2. Point cible prédéfini
+## 1. Introduction
 
-- Les coordonnées du point cible sont définies sous forme de **constantes** dans le code source (ex. : classe `Constants` ou équivalent).
-- Ces constantes comprennent :
-  - `TargetLatitude` : latitude du point cible (type `double`).
-  - `TargetLongitude` : longitude du point cible (type `double`).
-- Aucune interface de configuration n'est exposée à l'utilisateur : le point est fixe à la compilation.
+### 1.1 Purpose
 
-### 3. Géolocalisation
+This document defines the functional and technical specifications for **WhereIsBackyardBuilder**. It serves as the authoritative reference for development, testing, and maintenance.
 
-- L'application demande la **permission d'accès à la localisation** au démarrage.
-- Si la permission est accordée, la position GPS de l'utilisateur est lue en **temps réel** (mise à jour continue ou à intervalles réguliers).
-- Si la permission est refusée ou indisponible, un **message d'erreur** approprié est affiché à la place de la distance.
+### 1.2 Scope
 
-### 4. Flèche de boussole
+The application covers the following capabilities:
 
-- La flèche de boussole indique la **direction vers le point cible** en tenant compte de :
-  1. Le **cap géographique** calculé entre la position GPS de l'utilisateur et le point cible (bearing).
-  2. L'**orientation de l'appareil** (heading) obtenue via le capteur de boussole de l'appareil.
-- L'**angle de rotation** de la flèche est calculé comme suit :
+- Real-time GPS positioning
+- Magnetic compass heading reading
+- Direction and distance computation toward a fixed geographic target
+- A single-screen, minimalist UI
 
-  ```
-  rotationAngle = bearing - deviceHeading
-  ```
+This document does not cover deployment procedures, CI/CD pipelines, or store submission.
 
-  Où :
-  - `bearing` est l'angle (en degrés, 0°–360°) depuis le Nord géographique vers le point cible.
-  - `deviceHeading` est l'angle (en degrés, 0°–360°) indiquant vers où pointe le haut de l'appareil par rapport au Nord.
+### 1.3 Definitions & Acronyms
 
-- La flèche pivote **en temps réel** à mesure que l'utilisateur tourne son appareil ou se déplace.
-- Si le capteur de boussole est **indisponible** sur l'appareil, la flèche est **entièrement cachée** (`IsVisible = false`) afin de ne pas afficher une indication erronée.
-- La **taille de la flèche est proportionnelle au logo** selon le ratio `ArrowToLogoRatio` (1,7 par défaut) :
-  ```
-  ArrowSize = LogoSize × ArrowToLogoRatio
-  ```
-  Les coordonnées des formes composant l'aiguille sont recalculées dynamiquement à partir de `ArrowSize`.
+| Term / Acronym         | Definition                                                                  |
+|------------------------|-----------------------------------------------------------------------------|
+| GPS                    | Global Positioning System                                                   |
+| MAUI                   | .NET Multi-platform App UI                                                  |
+| DI                     | Dependency Injection                                                        |
+| MVVM                   | Model-View-ViewModel pattern                                                |
+| Bearing                | Compass direction from the user to the target, expressed in degrees (0â€“360Â°)|
+| Heading                | Device orientation relative to magnetic north, in degrees                   |
+| `HeadingMagneticNorth` | MAUI compass property: device heading relative to magnetic north            |
 
-### 5. Calcul du cap (bearing)
+---
 
-Le cap géographique entre la position de l'utilisateur et le point cible est calculé selon la formule de **bearing initial** (forward azimuth) :
+## 2. System Overview
+
+**WhereIsBackyardBuilder** is a .NET MAUI mobile application (targeting Android, iOS, macOS, and Windows) whose purpose is to show the user the direction and distance to a predefined geographic point (representing "Backyard Builder"), using the device's GPS and compass sensor.
+
+
+The arrow rotates in real time based on the device's GPS position and compass heading. No map is shown; the interface is intentionally minimal.
+
+---
+
+## 3. Functional Requirements
+
+### 3.1 User Interface
+
+| ID    | Requirement                                                                                                                           |
+|-------|---------------------------------------------------------------------------------------------------------------------------------------|
+| FR-01 | The application SHALL consist of a single page (`MainPage`).                                                                          |
+| FR-02 | The Shell navigation bar SHALL be hidden (`Shell.NavBarIsVisible="False"`).                                                           |
+| FR-03 | The page background color SHALL be `#FAFAFA` (near-white).                                                                            |
+| FR-04 | All text SHALL use the color `#212121` (very dark grey).                                                                              |
+| FR-05 | The application logo (`billy.png`) SHALL be displayed at the center of the page.                                                      |
+| FR-06 | A rotating compass arrow SHALL be displayed behind the logo (lower z-index), both overlaid in the same `Grid`.                        |
+| FR-07 | The distance label SHALL be anchored at the bottom of the page.                                                                       |
+| FR-08 | When distance is less than 1,000 m, it SHALL be displayed as whole meters using format `F0` (e.g., `342 m`).                         |
+| FR-09 | When distance is 1,000 m or more, it SHALL be displayed in kilometers with one decimal place using format `F1` (e.g., `1.4 km`).     |
+
+### 3.2 Target Point
+
+| ID    | Requirement                                                                                           |
+|-------|-------------------------------------------------------------------------------------------------------|
+| FR-10 | The target geographic point SHALL be defined by fixed compile-time constants in the `Constants` class. |
+| FR-11 | `TargetLatitude` SHALL be `37.551447` (`double`).                                                     |
+| FR-12 | `TargetLongitude` SHALL be `127.047016` (`double`).                                                   |
+| FR-13 | No user interface SHALL be provided to modify the target coordinates.                                 |
+
+### 3.3 Geolocation
+
+| ID    | Requirement                                                                                                               |
+|-------|---------------------------------------------------------------------------------------------------------------------------|
+| FR-14 | The application SHALL request the `Permissions.LocationWhenInUse` permission before accessing GPS.                        |
+| FR-15 | If permission is denied, `DistanceText` SHALL be set to `Constants.LocationPermissionDenied`.                             |
+| FR-16 | If permission is granted, the application SHALL start a continuous GPS polling loop.                                      |
+| FR-17 | Each GPS request SHALL use `GeolocationAccuracy.Best`.                                                                    |
+| FR-18 | Each GPS request SHALL have a timeout of **5 seconds**.                                                                   |
+| FR-19 | The interval between successive GPS reads SHALL be **3 seconds**.                                                         |
+| FR-20 | Before the first GPS fix is received, `DistanceText` SHALL display `Constants.ComputingDistance`.                         |
+| FR-21 | On a GPS error, `_locationReady` SHALL be set to `false` and `DistanceText` SHALL display `Constants.LocationUnavailable`.|
+| FR-22 | The GPS loop SHALL run on a background thread and update the UI via `MainThread.BeginInvokeOnMainThread`.                 |
+
+### 3.4 Compass Arrow
+
+#### 3.4.1 Visual Composition
+
+The arrow is drawn using MAUI shapes inside a rotating `Grid`:
+
+| ID    | Element     | Shape     | Fill Color                  |
+|-------|-------------|-----------|-----------------------------|
+| FR-23 | North tip   | `Polygon` | `#E53935` (red)             |
+| FR-24 | South tip   | `Polygon` | `#9E9E9E` (grey)            |
+| FR-25 | Outer pivot | `Ellipse` | `#546E7A` (dark blue-grey)  |
+| FR-26 | Inner pivot | `Ellipse` | `#CFD8DC` (light blue-grey) |
+
+#### 3.4.2 Visibility
+
+| ID    | Requirement                                                                                                                         |
+|-------|-------------------------------------------------------------------------------------------------------------------------------------|
+| FR-27 | The arrow SHALL be visible only when both `_compassAvailable` and `_locationReady` are `true`.                                      |
+| FR-28 | `_compassAvailable` SHALL be set to `false` if the compass sensor fails to start.                                                   |
+| FR-29 | `_locationReady` SHALL be set to `true` upon receiving the first valid GPS fix, and `false` on GPS error or when `Stop()` is called. |
+
+Visibility rule: `IsArrowVisible = _compassAvailable && _locationReady`
+
+#### 3.4.3 Rotation
+
+| ID    | Requirement                                                                                        |
+|-------|----------------------------------------------------------------------------------------------------|
+| FR-30 | The arrow rotation SHALL be computed as: `rotationAngle = (bearing âˆ’ deviceHeading + 360) % 360`  |
+| FR-31 | `deviceHeading` SHALL be sourced from `HeadingMagneticNorth` (magnetic north).                     |
+| FR-32 | The rotation SHALL update on every new compass reading.                                            |
+
+### 3.5 Proportional Sizing System
+
+| ID    | Requirement                                                                                                  |
+|-------|--------------------------------------------------------------------------------------------------------------|
+| FR-33 | All UI element sizes SHALL derive from `Constants.LogoSize` (default: `200`).                                |
+| FR-34 | `ArrowSize` SHALL be computed as `LogoSize Ã— ArrowToLogoRatio` (ratio = `1.7`, giving `340` at default).     |
+| FR-35 | `PivotOuterSize` SHALL be computed as `ArrowSize Ã— (20.0 / 220.0)` (â‰ˆ 30.9 at default).                     |
+| FR-36 | `PivotInnerSize` SHALL be computed as `ArrowSize Ã— (9.0 / 220.0)` (â‰ˆ 13.9 at default).                      |
+| FR-37 | Polygon coordinates SHALL be computed dynamically from `ArrowSize` (n) and `n / 2` (c) as follows:          |
+
+**NorthPoints**: `(c, nÃ—0.068)`, `(nÃ—0.582, c)`, `(c, nÃ—0.418)`, `(nÃ—0.418, c)`  
+**SouthPoints**: `(c, nÃ—0.932)`, `(nÃ—0.582, c)`, `(c, nÃ—0.582)`, `(nÃ—0.418, c)`
+
+### 3.6 Multilingual Messages
+
+All status messages SHALL be defined as `static readonly string` constants in the `Constants` class. Each string contains four language lines displayed simultaneously (not localized by device locale).
+
+#### `LocationUnavailable` â€” order: Korean, Japanese, English, French
+
+| Language | Message                       |
+|----------|-------------------------------|
+| Korean   | ìœ„ì¹˜ë¥¼ ì‚¬ìš©í•  ìˆ˜ ì—†ìŒ          |
+| Japanese | ä½ç½®æƒ…å ±ã‚’åˆ©ç”¨ã§ãã¾ã›ã‚“       |
+| English  | Location unavailable          |
+| French   | Localisation indisponible     |
+
+#### `LocationPermissionDenied` â€” order: Korean, Japanese, English, French
+
+| Language | Message                               |
+|----------|---------------------------------------|
+| Korean   | ìœ„ì¹˜ ê¶Œí•œì´ ê±°ë¶€ë˜ì—ˆìŠµë‹ˆë‹¤             |
+| Japanese | ä½ç½®æƒ…å ±ã¸ã®ã‚¢ã‚¯ã‚»ã‚¹ãŒæ‹’å¦ã•ã‚Œã¾ã—ãŸ   |
+| English  | Location permission denied            |
+| French   | Permission de localisation refusÃ©e    |
+
+#### `ComputingDistance` â€” order: Japanese, Korean, English, French
+
+| Language | Message            |
+|----------|--------------------|
+| Japanese | è¨ˆç®—ä¸­...          |
+| Korean   | ê³„ì‚° ì¤‘...         |
+| English  | Calculating...     |
+| French   | Calcul en cours... |
+
+> **Note**: The language order in `ComputingDistance` (Japanese first) intentionally differs from that of the other two constants (Korean first).
+
+---
+
+## 4. Algorithm Specifications
+
+### 4.1 Bearing Calculation
+
+Implemented in `GeoCalculator.ComputeBearing()` using the **forward azimuth** formula:
 
 ```
-?? = targetLongitude - userLongitude  (en radians)
-x  = sin(??) × cos(targetLatitude)
-y  = cos(userLatitude) × sin(targetLatitude)
-     ? sin(userLatitude) × cos(targetLatitude) × cos(??)
-bearing = atan2(x, y)  (converti en degrés, normalisé à [0°, 360°])
+Î”Î» = targetLongitude âˆ’ userLongitude  (in radians)
+x  = sin(Î”Î») Ã— cos(targetLatitude)
+y  = cos(userLatitude) Ã— sin(targetLatitude) âˆ’ sin(userLatitude) Ã— cos(targetLatitude) Ã— cos(Î”Î»)
+bearing = (toDegrees(atan2(x, y)) + 360) % 360
 ```
 
-### 6. Calcul de la distance
+Result is a value in the range **[0Â°, 360Â°)**.
 
-La distance est calculée à l'aide de la formule de **Haversine** :
+### 4.2 Distance Calculation
+
+Implemented in `GeoCalculator.ComputeDistance()` using the **Haversine** formula:
 
 ```
-R  = 6 371 000  (rayon moyen de la Terre en mètres)
-?? = (targetLatitude - userLatitude)  en radians
-?? = (targetLongitude - userLongitude) en radians
-a  = sin²(??/2) + cos(userLatitude) × cos(targetLatitude) × sin²(??/2)
-c  = 2 × atan2(?a, ?(1?a))
-d  = R × c  (en mètres)
+R  = 6,371,000 m  (mean Earth radius)
+Î”Ï† = targetLatitude âˆ’ userLatitude    (in radians)
+Î”Î» = targetLongitude âˆ’ userLongitude  (in radians)
+a  = sinÂ²(Î”Ï†/2) + cos(userLatitude) Ã— cos(targetLatitude) Ã— sinÂ²(Î”Î»/2)
+c  = 2 Ã— atan2(âˆša, âˆš(1âˆ’a))
+d  = R Ã— c  (in meters)
 ```
 
-### 7. Messages d'erreur multilingues
-
-Lorsque la localisation est indisponible ou que les permissions sont refusées, le message affiché à la place de la distance est **traduit en quatre langues**, chacune sur sa propre ligne, dans l'ordre suivant :
-
-| Langue   | Message (localisation indisponible)                     | Message (permission refusée)                                      |
-|----------|---------------------------------------------------------|-------------------------------------------------------------------|
-| Coréen   | ??? ??? ? ????                               | ?? ??? ???????                                        |
-| Japonais | ????????????                                | ???????????????????                            |
-| Anglais  | Location unavailable                                    | Location permission denied                                        |
-| Français | Localisation indisponible                               | Permission de localisation refusée                                |
-
-Ces chaînes sont définies comme constantes dans la classe `Constants` (`LocationUnavailable`, `LocationPermissionDenied`).
+Result is expressed in **meters** and formatted for display per FR-08 and FR-09.
 
 ---
 
-| Plateforme | Permission                              |
-|------------|-----------------------------------------|
-| Android    | `ACCESS_FINE_LOCATION`                  |
-| iOS        | `NSLocationWhenInUseUsageDescription`   |
+## 5. Technical Architecture
+
+### 5.1 Components
+
+| Component           | Description                                                                                                       |
+|---------------------|-------------------------------------------------------------------------------------------------------------------|
+| `Constants`         | Static class: target coordinates, `LogoSize`, `ArrowToLogoRatio`, and the 3 multilingual strings.                |
+| `GeoCalculator`     | Static utility class: `ComputeBearing(userLat, userLon, targetLat, targetLon)` and `ComputeDistance(...)`.        |
+| `MainPageViewModel` | ViewModel (`INotifyPropertyChanged`): GPS, compass, calculations, and all UI-bound properties.                    |
+| `MainPage`          | Single XAML page; delegates all logic to the ViewModel via data binding.                                          |
+| `AppShell`          | MAUI Shell with a single `ShellContent` pointing to `MainPage`.                                                   |
+| `MauiProgram`       | MAUI entry point; registers `MainPage` and `MainPageViewModel` as `AddTransient` in the DI container.             |
+
+### 5.2 `MainPage` Lifecycle
+
+| Event            | Action                          |
+|------------------|---------------------------------|
+| `OnAppearing`    | Calls `_viewModel.StartAsync()` |
+| `OnDisappearing` | Calls `_viewModel.Stop()`       |
+
+`Stop()` performs the following in order:
+
+1. Cancels the GPS `CancellationTokenSource`
+2. Stops the compass sensor and unsubscribes from `ReadingChanged`
+3. Resets `_locationReady` to `false`
+4. Resets `DistanceText` to `Constants.ComputingDistance`
 
 ---
 
-## Architecture technique
+## 6. Platform Permissions
 
-| Composant              | Description                                                                                          |
-|------------------------|------------------------------------------------------------------------------------------------------|
-| `Constants`            | Classe statique contenant `TargetLatitude`, `TargetLongitude`, `LogoSize`, `ArrowToLogoRatio` et les chaînes d'erreur multilingues. |
-| `MainPage`             | Page unique affichant le logo, la flèche et la distance.                                             |
-| `MainPageViewModel`    | ViewModel gérant la logique GPS, boussole, calcul de bearing, distance, et les tailles proportionnelles. |
-| `GeoCalculator`        | Classe utilitaire exposant les méthodes `ComputeBearing` et `ComputeDistance`.                       |
-
----
-
-## Comportements attendus
-
-| Situation                                  | Comportement affiché                                   |
-|--------------------------------------------|--------------------------------------------------------|
-| GPS disponible, boussole disponible        | Flèche orientée correctement, distance mise à jour.    |
-| GPS disponible, boussole indisponible      | Distance affichée, flèche cachée.                         |
-| GPS indisponible, boussole disponible      | Message d'erreur de localisation, flèche en position neutre (0°). |
-| GPS indisponible, boussole indisponible    | Message d'erreur de localisation, flèche cachée.          |
-| Permissions refusées                       | Message demandant d'activer les permissions.           |
-| Utilisateur au niveau du point cible       | Distance affichée comme « 0 m ».                       |
+| Platform | Permission                            | Purpose                    |
+|----------|---------------------------------------|----------------------------|
+| Android  | `ACCESS_FINE_LOCATION`                | Precise GPS positioning    |
+| Android  | `ACCESS_COARSE_LOCATION`              | Network-based positioning  |
+| iOS      | `NSLocationWhenInUseUsageDescription` | Location access prompt     |
 
 ---
 
-## Contraintes & hypothèses
+## 7. Non-Functional Requirements
 
-- L'application cible **Android et iOS** via .NET MAUI.
-- Le point cible est **unique et fixe** ; aucune gestion multi-destinations n'est prévue.
-- L'interface est **minimaliste** : fond blanc, texte sombre, pas de carte, pas de navigation multi-pages.
-- La flèche et le logo sont **superposés** via un `Grid` (calques).
-- La **taille de la flèche est pilotée par `Constants.LogoSize`** : modifier cette seule valeur ajuste automatiquement la flèche, le logo et les pivots.
-- Les mises à jour du GPS et de la boussole se font sur le **thread principal** (via `MainThread.BeginInvokeOnMainThread` si nécessaire).
+| ID     | Requirement                                                                                                  |
+|--------|--------------------------------------------------------------------------------------------------------------|
+| NFR-01 | All UI updates SHALL be dispatched on the main thread via `MainThread.BeginInvokeOnMainThread`.              |
+| NFR-02 | The GPS polling loop SHALL run on a background thread to avoid blocking the UI.                              |
+| NFR-03 | The application SHALL gracefully handle GPS errors without crashing.                                         |
+| NFR-04 | The application SHALL gracefully handle compass unavailability without crashing.                             |
+| NFR-05 | The interface SHALL remain functional (showing distance text) even when the compass is unavailable.          |
+
+---
+
+## 8. Expected Behaviors
+
+| Situation                            | Distance Displayed         | Arrow                                |
+|--------------------------------------|----------------------------|--------------------------------------|
+| Initialization (no GPS data yet)     | `ComputingDistance`        | Hidden (`_locationReady = false`)    |
+| GPS available, compass available     | Distance in m or km        | Visible, pointing toward the target  |
+| GPS available, compass unavailable   | Distance in m or km        | Hidden (`_compassAvailable = false`) |
+| GPS unavailable, compass available   | `LocationUnavailable`      | Hidden (`_locationReady = false`)    |
+| GPS unavailable, compass unavailable | `LocationUnavailable`      | Hidden (both conditions false)       |
+| Permission denied                    | `LocationPermissionDenied` | Hidden                               |
+| User at the target location          | `0 m`                      | Visible (direction undetermined)     |
+
+---
+
+## 9. Constraints & Assumptions
+
+- The application targets **Android, iOS, macOS (Mac Catalyst), and Windows** via .NET MAUI 10.
+- The target point is **unique and fixed**; no multi-destination management is planned.
+- The interface is **minimalist**: white background, dark text, no map, no multi-page navigation.
+- The arrow and logo are **overlaid** using a nested `Grid`.
+- All UI updates are performed on the **main thread** via `MainThread.BeginInvokeOnMainThread`.
+- The heading used is **`HeadingMagneticNorth`** (magnetic north, not true north).
+- Changing `Constants.LogoSize` is sufficient to automatically adjust all dimensions (logo, arrow, pivots, polygon points).
