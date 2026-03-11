@@ -1,0 +1,63 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="WhereIsBackyardBuilder.MainPage"
+             BackgroundColor="#FAFAFA"
+             Shell.NavBarIsVisible="False">
+
+    <Grid>
+
+        <!-- Zone centrale : flèche de boussole (derrière) + logo (devant) -->
+        <!-- Toujours centré sur le plein écran, indépendamment du label du bas -->
+        <Grid HorizontalOptions="Center"
+              VerticalOptions="Center">
+
+            <!-- Flèche de boussole dessinée avec des formes MAUI (derrière le logo) -->
+            <Grid WidthRequest="{Binding ArrowSize}"
+                  HeightRequest="{Binding ArrowSize}"
+                  HorizontalOptions="Center"
+                  VerticalOptions="Center"
+                  IsVisible="{Binding IsArrowVisible}"
+                  Rotation="{Binding ArrowRotation}">
+                <!-- Pointe nord (rouge, vers le haut) -->
+                <Polygon Points="{Binding NorthPoints}"
+                         Fill="#E53935" />
+                <!-- Pointe sud (gris, vers le bas) -->
+                <Polygon Points="{Binding SouthPoints}"
+                         Fill="#9E9E9E" />
+                <!-- Pivot central -->
+                <Ellipse WidthRequest="{Binding PivotOuterSize}"
+                         HeightRequest="{Binding PivotOuterSize}"
+                         Fill="#546E7A"
+                         HorizontalOptions="Center"
+                         VerticalOptions="Center" />
+                <Ellipse WidthRequest="{Binding PivotInnerSize}"
+                         HeightRequest="{Binding PivotInnerSize}"
+                         Fill="#CFD8DC"
+                         HorizontalOptions="Center"
+                         VerticalOptions="Center" />
+            </Grid>
+
+            <!-- Logo de l'application (devant la flèche) -->
+            <Image Source="billy.png"
+                   WidthRequest="{Binding LogoSize}"
+                   HeightRequest="{Binding LogoSize}"
+                   Aspect="AspectFit"
+                   HorizontalOptions="Center"
+                   VerticalOptions="Center" />
+        </Grid>
+
+        <!-- Distance ancré en bas de page, ne perturbe pas le centrage -->
+        <Label Text="{Binding DistanceText}"
+               HorizontalOptions="Center"
+               VerticalOptions="End"
+               HorizontalTextAlignment="Center"
+               LineBreakMode="WordWrap"
+               Margin="20,0,20,48"
+               FontSize="20"
+               FontAttributes="Bold"
+               TextColor="#212121" />
+
+    </Grid>
+
+</ContentPage>
