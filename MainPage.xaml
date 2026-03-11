@@ -58,6 +58,18 @@
                FontAttributes="Bold"
                TextColor="#212121" />
 
+        <!-- Camera button (top-right, visible only when GPS is ready) -->
+        <Button Text="📷"
+                Command="{Binding OpenCameraCommand}"
+                IsVisible="{Binding IsLocationReady}"
+                HorizontalOptions="End"
+                VerticalOptions="Start"
+                Margin="0,44,16,0"
+                BackgroundColor="Transparent"
+                TextColor="#212121"
+                FontSize="28"
+                Padding="8" />
+
     </Grid>
 
 </ContentPage>

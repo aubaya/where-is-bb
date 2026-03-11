@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Windows.Input;
 using Microsoft.Maui.Controls.Shapes;
 
 namespace WhereIsBackyardBuilder;
@@ -14,6 +15,13 @@ public class MainPageViewModel : INotifyPropertyChanged
     private double _deviceHeading;
     private double _bearing;
 
+    public MainPageViewModel()
+    {
+        OpenCameraCommand = new Command(async () => await OpenCameraAsync());
+    }
+
+    public ICommand OpenCameraCommand { get; }
+
     public double ArrowRotation
     {
         get => _arrowRotation;
@@ -21,8 +29,16 @@ public class MainPageViewModel : INotifyPropertyChanged
     }
 
     public bool IsArrowVisible => _compassAvailable && _locationReady;
+    public bool IsLocationReady => _locationReady;
 
     private void UpdateArrowVisibility() => OnPropertyChanged(nameof(IsArrowVisible));
+
+    private void SetLocationReady(bool value)
+    {
+        _locationReady = value;
+        UpdateArrowVisibility();
+        OnPropertyChanged(nameof(IsLocationReady));
+    }
 
     public string DistanceText
     {
@@ -78,9 +94,8 @@ public class MainPageViewModel : INotifyPropertyChanged
         _gpsCts?.Cancel();
         _gpsCts = null;
 
-        _locationReady = false;
         DistanceText = Constants.ComputingDistance;
-        UpdateArrowVisibility();
+        SetLocationReady(false);
 
         if (Compass.Default.IsMonitoring)
         {
@@ -123,10 +138,9 @@ public class MainPageViewModel : INotifyPropertyChanged
 
                         MainThread.BeginInvokeOnMainThread(() =>
                         {
-                            _locationReady = true;
                             DistanceText = FormatDistance(distance);
                             UpdateArrow();
-                            UpdateArrowVisibility();
+                            SetLocationReady(true);
                         });
                     }
                 }
@@ -138,9 +152,8 @@ public class MainPageViewModel : INotifyPropertyChanged
                 {
                     MainThread.BeginInvokeOnMainThread(() =>
                     {
-                        _locationReady = false;
                         DistanceText = Constants.LocationUnavailable;
-                        UpdateArrowVisibility();
+                        SetLocationReady(false);
                     });
                 }
 
@@ -189,6 +202,25 @@ public class MainPageViewModel : INotifyPropertyChanged
         return meters < 1000
             ? $"{meters:F0} m"
             : $"{meters / 1000:F1} km";
+    }
+
+    private async Task OpenCameraAsync()
+    {
+        var status = await Permissions.RequestAsync<Permissions.Camera>();
+        if (status != PermissionStatus.Granted)
+        {
+            await Shell.Current.DisplayAlert(
+                "Camera permission",
+                "Camera access is required to take photos.",
+                "OK");
+            return;
+        }
+
+        var photo = await MediaPicker.CapturePhotoAsync();
+        if (photo == null) return;
+
+        await Shell.Current.GoToAsync(
+            $"{nameof(PhotoPage)}?distanceText={Uri.EscapeDataString(DistanceText)}&photoPath={Uri.EscapeDataString(photo.FullPath)}");
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

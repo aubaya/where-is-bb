@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Logging;
+﻿using CommunityToolkit.Maui;
+using Microsoft.Extensions.Logging;
 
 namespace WhereIsBackyardBuilder
 {
@@ -9,6 +10,7 @@ namespace WhereIsBackyardBuilder
             var builder = MauiApp.CreateBuilder();
             builder
                 .UseMauiApp<App>()
+                .UseMauiCommunityToolkit()
                 .ConfigureFonts(fonts =>
                 {
                     fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
@@ -17,6 +19,8 @@ namespace WhereIsBackyardBuilder
 
             builder.Services.AddTransient<MainPageViewModel>();
             builder.Services.AddTransient<MainPage>();
+            builder.Services.AddTransient<PhotoPageViewModel>();
+            builder.Services.AddTransient<PhotoPage>();
 
 #if DEBUG
     		builder.Logging.AddDebug();

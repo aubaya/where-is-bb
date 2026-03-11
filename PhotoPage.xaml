@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="WhereIsBackyardBuilder.PhotoPage"
+             Shell.NavBarIsVisible="False"
+             BackgroundColor="Black">
+
+    <Grid x:Name="_overlayGrid">
+
+        <!-- Captured photo (full screen) -->
+        <Image Source="{Binding CapturedImageSource}"
+               Aspect="AspectFill"
+               HorizontalOptions="Fill"
+               VerticalOptions="Fill" />
+
+        <!-- Gradient overlay: transparent ? black at bottom -->
+        <BoxView HorizontalOptions="Fill"
+                 VerticalOptions="End"
+                 HeightRequest="280">
+            <BoxView.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="Transparent" Offset="0.0" />
+                    <GradientStop Color="#CC000000" Offset="0.65" />
+                    <GradientStop Color="#FF000000" Offset="1.0" />
+                </LinearGradientBrush>
+            </BoxView.Background>
+        </BoxView>
+
+        <!-- Distance label + brand logo (bottom right) -->
+        <VerticalStackLayout HorizontalOptions="End"
+                             VerticalOptions="End"
+                             Margin="0,0,20,40"
+                             Spacing="4">
+            <Label Text="{Binding DistanceFromText}"
+                   TextColor="White"
+                   FontSize="14"
+                   HorizontalTextAlignment="End" />
+            <Image Source="text_logo_white.png"
+                   HeightRequest="32"
+                   Aspect="AspectFit"
+                   HorizontalOptions="End" />
+        </VerticalStackLayout>
+
+        <!-- Back button (top left) -->
+        <Button Text="?"
+                Clicked="OnBackClicked"
+                HorizontalOptions="Start"
+                VerticalOptions="Start"
+                Margin="16,48,0,0"
+                BackgroundColor="Transparent"
+                TextColor="White"
+                FontSize="22"
+                Padding="8" />
+
+        <!-- Share button (bottom centre) -->
+        <Button Text="Share"
+                Clicked="OnShareClicked"
+                HorizontalOptions="Center"
+                VerticalOptions="End"
+                Margin="0,0,0,48"
+                BackgroundColor="White"
+                TextColor="#212121"
+                CornerRadius="20"
+                Padding="32,12"
+                FontAttributes="Bold" />
+
+    </Grid>
+
+</ContentPage>

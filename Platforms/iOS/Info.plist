@@ -30,6 +30,8 @@
 	<string>Assets.xcassets/appicon.appiconset</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Cette application utilise votre position pour calculer la direction et la distance vers le point cible.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Cette application utilise l'appareil photo pour prendre des photos avec un overlay de distance.</string>
 	<key>CFBundleDisplayName</key>
 	<string>Where is BB?</string>
 </dict>

@@ -2,7 +2,7 @@
 
 | Field      | Value                                          |
 |------------|------------------------------------------------|
-| Version    | 1.0                                            |
+| Version    | 1.1                                            |
 | Status     | Draft                                          |
 | Platform   | .NET MAUI 10                                   |
 | Repository | [where-is-bb](https://github.com/aubaya/where-is-bb) |
@@ -20,6 +20,7 @@
    - 3.4 [Compass Arrow](#34-compass-arrow)
    - 3.5 [Proportional Sizing System](#35-proportional-sizing-system)
    - 3.6 [Multilingual Messages](#36-multilingual-messages)
+   - 3.7 [Photo Feature](#37-photo-feature)
 4. [Algorithm Specifications](#4-algorithm-specifications)
    - 4.1 [Bearing Calculation](#41-bearing-calculation)
    - 4.2 [Distance Calculation](#42-distance-calculation)
@@ -45,6 +46,7 @@ The application covers the following capabilities:
 - Magnetic compass heading reading
 - Direction and distance computation toward a fixed geographic target
 - A single-screen, minimalist UI
+- Photo capture with a branded distance overlay
 
 This document does not cover deployment procedures, CI/CD pipelines, or store submission.
 
@@ -187,6 +189,37 @@ All status messages SHALL be defined as `static readonly string` constants in th
 
 > **Note**: The language order in `ComputingDistance` (Japanese first) intentionally differs from that of the other two constants (Korean first).
 
+### 3.7 Photo Feature
+
+#### 3.7.1 Camera Button
+
+| ID    | Requirement                                                                                                                     |
+|-------|---------------------------------------------------------------------------------------------------------------------------------|
+| FR-38 | A camera icon button SHALL be displayed in the top-right corner of `MainPage`.                                                  |
+| FR-39 | The camera button SHALL only be visible when `_locationReady = true`.                                                           |
+| FR-40 | Tapping the camera button SHALL request camera permission if not already granted, then navigate to `PhotoPage`.                 |
+| FR-41 | If camera permission is denied, a platform-native alert SHALL be shown and navigation SHALL not proceed.                        |
+
+#### 3.7.2 Camera Capture
+
+| ID    | Requirement                                                                                                                     |
+|-------|---------------------------------------------------------------------------------------------------------------------------------|
+| FR-42 | `PhotoPage` SHALL display a full-screen live camera preview using the device's rear camera.                                     |
+| FR-43 | A shutter button SHALL be provided to capture the photo.                                                                        |
+| FR-44 | After capture, `PhotoPage` SHALL transition to a preview screen displaying the captured image full-screen.                      |
+| FR-45 | A back/retake button SHALL allow the user to discard the captured image and return to the live preview.                         |
+
+#### 3.7.3 Photo Overlay Composition
+
+The overlay is composited on top of the captured image:
+
+| ID    | Element              | Description                                                                                              |
+|-------|----------------------|----------------------------------------------------------------------------------------------------------|
+| FR-46 | Gradient overlay     | A linear gradient from transparent (top) to black (bottom), covering the lower portion of the image.    |
+| FR-47 | Distance label       | White text, right-aligned, displayed above the logo: format `XX km from` or `XX m from` (per FR-08/09). |
+| FR-48 | Brand text logo      | `text-logo-white.png` displayed in the bottom-right corner, below the distance label.                   |
+| FR-49 | Save / Share button  | A button SHALL allow the user to save the composed image to the device gallery or open the share sheet.  |
+
 ---
 
 ## 4. Algorithm Specifications
@@ -232,7 +265,9 @@ Result is expressed in **meters** and formatted for display per FR-08 and FR-09.
 | `MainPageViewModel` | ViewModel (`INotifyPropertyChanged`): GPS, compass, calculations, and all UI-bound properties.                    |
 | `MainPage`          | Single XAML page; delegates all logic to the ViewModel via data binding.                                          |
 | `AppShell`          | MAUI Shell with a single `ShellContent` pointing to `MainPage`.                                                   |
-| `MauiProgram`       | MAUI entry point; registers `MainPage` and `MainPageViewModel` as `AddTransient` in the DI container.             |
+| `PhotoPage`         | Full-screen XAML page: live camera preview, shutter button, and post-capture overlay preview.                     |
+| `PhotoPageViewModel`| ViewModel (`INotifyPropertyChanged`): camera lifecycle, overlay composition, save/share logic.                    |
+| `MauiProgram`       | MAUI entry point; registers all pages and view models as `AddTransient` in the DI container.                      |
 
 ### 5.2 `MainPage` Lifecycle
 
@@ -256,7 +291,9 @@ Result is expressed in **meters** and formatted for display per FR-08 and FR-09.
 |----------|---------------------------------------|----------------------------|
 | Android  | `ACCESS_FINE_LOCATION`                | Precise GPS positioning    |
 | Android  | `ACCESS_COARSE_LOCATION`              | Network-based positioning  |
+| Android  | `CAMERA`                              | Camera capture             |
 | iOS      | `NSLocationWhenInUseUsageDescription` | Location access prompt     |
+| iOS      | `NSCameraUsageDescription`            | Camera access prompt       |
 
 ---
 
@@ -269,6 +306,7 @@ Result is expressed in **meters** and formatted for display per FR-08 and FR-09.
 | NFR-03 | The application SHALL gracefully handle GPS errors without crashing.                                         |
 | NFR-04 | The application SHALL gracefully handle compass unavailability without crashing.                             |
 | NFR-05 | The interface SHALL remain functional (showing distance text) even when the compass is unavailable.          |
+| NFR-06 | Photo overlay composition (gradient + logo + distance text) SHALL be performed before displaying the preview. |
 
 ---
 
@@ -283,6 +321,8 @@ Result is expressed in **meters** and formatted for display per FR-08 and FR-09.
 | GPS unavailable, compass unavailable | `LocationUnavailable`      | Hidden (both conditions false)       |
 | Permission denied                    | `LocationPermissionDenied` | Hidden                               |
 | User at the target location          | `0 m`                      | Visible (direction undetermined)     |
+| Location ready, camera button tapped | *(navigates to PhotoPage)* | N/A                                  |
+| Location not ready                   | *(camera button hidden)*   | N/A                                  |
 
 ---
 
@@ -295,3 +335,5 @@ Result is expressed in **meters** and formatted for display per FR-08 and FR-09.
 - All UI updates are performed on the **main thread** via `MainThread.BeginInvokeOnMainThread`.
 - The heading used is **`HeadingMagneticNorth`** (magnetic north, not true north).
 - Changing `Constants.LogoSize` is sufficient to automatically adjust all dimensions (logo, arrow, pivots, polygon points).
+- The photo overlay uses `text-logo-white.png` (white variant) against the black gradient, as shown in the dark mockup.
+- The camera button is gated on `_locationReady` to ensure the distance value embedded in the overlay is always valid.
